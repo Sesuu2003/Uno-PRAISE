@@ -70,6 +70,7 @@ class UNOEnvironment(SimulatedEnvironment):
         self._winner = 0
         self._maxplayers = maxplayers #controlar
         self._turns = {}
+        self._chosen_color = CardColor
 
     def add(self, agent_id: int) -> None:
         if len(self._agents) < self._maxplayers:
@@ -101,10 +102,16 @@ class UNOEnvironment(SimulatedEnvironment):
 
 
     def _top_discard(self, agent_id) -> Card:
-        return self._discardPile[-1]
+        if self._chosen_color == None:
+            return self._discardPile[-1]
+        else:
+            card = self._discardPile[-1]
+            card.color = self._chosen_color
+            return card
 
     def _get_agent_hand(self, agent_id):
         return self._hands[agent_id]
+
 
     def get_property(self, agent_id: int, property_name: str) -> dict:
             if agent_id in self._agents:
@@ -122,12 +129,16 @@ class UNOEnvironment(SimulatedEnvironment):
                 return response
             else: return {}
 
-    def _make_play(self, agent_id: int, card: Card):
+    def _make_play(self, agent_id: int, card: Card, colorChoice: CardColor = None):
         self._hands[agent_id].remove(card)
         self._discardPile.append(card)
         self._play = "played card"
         if card.value == CardValue.REVERSE:
             self._roundDirection *= (-1)
+        if card.value == WILD_CARD:
+            self._chosen_color = colorChoice
+        else:
+            self._chosen_color = None
         self._next_turn()
 
     def _create_deck(self):

@@ -11,7 +11,7 @@ event_render_ready = threading.Event()
 
 def agent_thread(agent,id):
     global agent_finished_flag
-    for _ in range(1000):
+    for _ in range(10000):
         if env.is_game_over():
             print("Game is over")
             break
@@ -23,6 +23,7 @@ def agent_thread(agent,id):
         if id == 1:
             event_render_ready.clear()
     agent_finished_flag = True
+
 
 def render_thread(renderer):
     while not agent_finished_flag:
