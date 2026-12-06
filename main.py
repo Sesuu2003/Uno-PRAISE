@@ -9,26 +9,28 @@ import time
 agent_finished_flag = False
 event_render_ready = threading.Event()
 
-def agent_thread(agent,id):
-    global agent_finished_flag
-    for _ in range(10000):
-        if env.is_game_over():
-            print("Game is over")
-            break
-        if id == 1:
-            event_render_ready.wait(timeout=0.5)
-        else:
-            time.sleep(0.6)
-        agent.behave()
-        if id == 1:
-            event_render_ready.clear()
-    agent_finished_flag = True
+turn_condition = threading.Condition()
+stop_event = threading.Event()
 
+def agent_thread(agent):
+    for _ in range(10000):
+        with turn_condition:
+            while not stop_event.is_set() and not env.is_game_over() and not env.check_turn(agent.id):
+                turn_condition.wait(timeout=0.2)
+            if stop_event.is_set() or env.is_game_over():
+                stop_event.set()
+                turn_condition.notify_all()
+                break
+            agent.behave()
+            if env.is_game_over():
+                stop_event.set()
+            turn_condition.notify_all()
 
 def render_thread(renderer):
-    while not agent_finished_flag:
+    while not stop_event.is_set():
         renderer.render()
-        event_render_ready.set()
+        stop_event.wait(timeout=0.3)
+    renderer.render()
 
 if __name__ == '__main__':
     env = UNOEnvironment(2)
@@ -44,8 +46,8 @@ if __name__ == '__main__':
 
     #print("agent id is: ",agent1.id)
 
-    thread_agent1 = threading.Thread(target=agent_thread, args=(agent1, 1))
-    thread_agent2 = threading.Thread(target=agent_thread, args=(agent2, 2))
+    thread_agent1 = threading.Thread(target=agent_thread, args=(agent1,))
+    thread_agent2 = threading.Thread(target=agent_thread, args=(agent2,))
     # thread_agent3 = threading.Thread(target=agent_thread, args=(agent3, 3))
     # thread_agent4 = threading.Thread(target=agent_thread, args=(agent4, 4))
 

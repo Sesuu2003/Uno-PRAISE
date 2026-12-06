@@ -22,6 +22,17 @@ class HandSensor(SimulatedSensor):
         response = self._env.get_property(self._agent.id, property_name="hand")
         return response["hand"]
 
+
+class AgentListSensor(SimulatedSensor):
+    def sense(self):
+        response = self._env.get_property(self._agent.id, property_name="agentList")
+        return response["agentList"]
+
+class AgentsHandsSizesSensor(SimulatedSensor):
+    def sense(self):
+        response = self._env.get_property(self._agent.id, property_name="agentsHandsSizes")
+#class RoundDirectionSensor(SimulatedSensor)
+
 class DrawActuator(SimulatedActuator):
     def act(self):
         self._env.take_action(self._agent.id, "draw")
@@ -42,6 +53,7 @@ class ColorDeclarer(SimulatedActuator):
         self._env.take_action(self._agent.id, "declareColor", color)
 
 
+
 class PlayerAgent(Agent):
     def __init__(self, env: SimulatedEnvironment):
        super().__init__()
@@ -54,6 +66,15 @@ class PlayerAgent(Agent):
        hand = HandSensor(env)
        hand.agent = self
        self.add_sensor("hand", hand)
+
+    #    agentList = AgentListSensor(env)
+    #    agentList._agent = self
+    #    self.add_sensor("agentList", agentList)
+
+       AgentsHandsSizes = AgentsHandsSizesSensor(env)
+       AgentsHandsSizes._agent = self
+       self.add_sensor("agentsHandsSizes", AgentsHandsSizes)
+
 
        drawer = DrawActuator(env)
        drawer.agent = self

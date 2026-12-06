@@ -70,7 +70,7 @@ class UNOEnvironment(SimulatedEnvironment):
         self._winner = 0
         self._maxplayers = maxplayers #controlar
         self._turns = {}
-        self._chosen_color = CardColor
+        self._chosen_color = None
 
     def add(self, agent_id: int) -> None:
         if len(self._agents) < self._maxplayers:
@@ -112,13 +112,20 @@ class UNOEnvironment(SimulatedEnvironment):
     def _get_agent_hand(self, agent_id):
         return self._hands[agent_id]
 
+    def _get_hands_sizes(self, agent_id):
+        sizes = {}
+        for h in self._hands:
+            sizes[h] = len(self._hands[h])
+        return sizes
 
     def get_property(self, agent_id: int, property_name: str) -> dict:
             if agent_id in self._agents:
                 response = {"agent": agent_id}
                 property_methods = {
                     "topDiscard": self._top_discard,
-                    "hand": self._get_agent_hand
+                    "hand": self._get_agent_hand,
+                    "agentsHandsSizes": self._get_hands_sizes,
+                    #"agentList": self._agents
                 }
                 property_method = property_methods.get(property_name)
                 if property_method:
@@ -135,7 +142,7 @@ class UNOEnvironment(SimulatedEnvironment):
         self._play = "played card"
         if card.value == CardValue.REVERSE:
             self._roundDirection *= (-1)
-        if card.value == WILD_CARD:
+        if card.value == CardValue.WILD_CARD:
             self._chosen_color = colorChoice
         else:
             self._chosen_color = None
@@ -157,7 +164,7 @@ class UNOEnvironment(SimulatedEnvironment):
 
     def _give_hands(self, agent_id):
         hand = []
-        for i in range(1,3):
+        for i in range(1,2):
             hand.append(self._drawPile.pop())
         self._hands[agent_id] = hand
         #respetar orden real
@@ -165,15 +172,18 @@ class UNOEnvironment(SimulatedEnvironment):
     def _start_discard_pile(self):
         self._discardPile.append(self._drawPile.pop())
 
+    def _next_round(self):
+        self._round += 1
+
     def _next_turn(self):
         if self._turn+self._roundDirection > len(self._turns):
             self._turn = 1
+            self._next_round()
         elif self._turn+self._roundDirection < 1:
             self._turn = len(self._turns)
+            self._next_round()
         else:
             self._turn += self._roundDirection
-
-
 
     def _pass_turn(self, agent_id):
         self._play = "pass"
@@ -188,16 +198,23 @@ class UNOEnvironment(SimulatedEnvironment):
         return ( (len(self._hands[agent_id]) > 0) and (self._turn == self._turns[agent_id]) )
 
     def _restock_piles(self):
+        if len(self._discardPile) <= 1:
+            return
+        top_card = self._discardPile[-1]
         self._drawPile = self._discardPile[:-1]
         random.shuffle(self._drawPile)
-        self._discardPile = [self._discardPile[-1]]
+        self._discardPile = [top_card]
 
     def _draw_card(self, agent_id: int):
+        if len(self._drawPile) == 0:
+            self._restock_piles()
+        if len(self._drawPile) == 0:
+            self._play = "pass"
+            self._next_turn()
+            return
         card = self._drawPile.pop()
         self._play = "drawn card"
         self._hands[agent_id].append(card)
-        if len(self._drawPile) <= 1:
-            self._restock_piles()
         self._next_turn()
 
 
@@ -214,22 +231,24 @@ class UNOEnvironment(SimulatedEnvironment):
                 action_method(*args)
                 if len(self._hands[agent_id]) == 0:
                     self._winner = self._turns[agent_id]
-                self._update_statebuffers(agent_id)
+               #self._update_statebuffers(agent_id)
+                self._update_statebuffers()
             else:
                 print(f"Invalid action: {action_name}")
 
-    def _update_statebuffers(self, agent_id: int):
-        relevant_statebuffers = [entry["statebuffer"] for entry in self._statebuffers if entry["agent_id"] == agent_id]
-        for statebuffer in relevant_statebuffers:
-            statebuffer.update({
-                "hands": self._hands,
-                "discard_pile": self._discardPile[-3:],
-                "draw_pile": self._drawPile,
-                "turn": self._turn,
-                "round": self._round,
-                "play": self._play,
-                "turns": self._turns,
-                "winner": self._winner})
+    def _update_statebuffers(self):
+        snapshot = {
+            "hands": {k: list(v) for k, v in self._hands.items()},
+            "discard_pile": list(self._discardPile[-3:]),
+            "draw_pile": list(self._drawPile),
+            "turn": self._turn,
+            "round": self._round,
+            "play": self._play,
+            "turns": dict(self._turns),
+            "winner": self._winner,
+        }
+        for entry in self._statebuffers:
+            entry["statebuffer"].update(snapshot)
 
 
 
