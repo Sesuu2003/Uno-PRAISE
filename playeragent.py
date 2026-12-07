@@ -4,13 +4,17 @@ import uuid
 from UNOworld import Card, CardValue, CardColor
 import random
 
-# Temporalmente descartada
-# (¿Es necesario que el agente sepa que es su turno?
-#  ¿o se lo indica el entorno?)
+
 class TurnSensor(SimulatedSensor):
     def sense(self):
         response = self._env.get_property(self._agent.id, property_name="turn")
         return response["turn"]
+
+class MyTurnSensor(SimulatedSensor):
+    def sense(self):
+        response = self._env.get_property(self._agent.id, property_name="myTurn")
+        return response["myTurn"]
+
 
 class DiscardPileSensor(SimulatedSensor):
     def sense(self):
@@ -52,6 +56,10 @@ class ColorDeclarer(SimulatedActuator):
     def act(self, color: CardColor):
         self._env.take_action(self._agent.id, "declareColor", color)
 
+class IdleActuator(SimulatedActuator):
+    def act(self):
+        return
+
 
 
 class PlayerAgent(Agent):
@@ -66,6 +74,10 @@ class PlayerAgent(Agent):
        hand = HandSensor(env)
        hand.agent = self
        self.add_sensor("hand", hand)
+
+       myTurn = MyTurnSensor(env)
+       myTurn.agent = self
+       self.add_sensor("myTurn", myTurn)
 
     #    agentList = AgentListSensor(env)
     #    agentList._agent = self
@@ -88,6 +100,10 @@ class PlayerAgent(Agent):
        passTurn.agent = self
        self.add_actuator("passTurn", passTurn)
 
+       idle = IdleActuator(env)
+       idle.agent = self
+       self.add_actuator("idle", idle)
+
 
     def compareCard(self, percept):
         hand = percept["hand"]
@@ -101,6 +117,8 @@ class PlayerAgent(Agent):
         return random.choice(list(CardColor)[:-1])
 
     def function(self, percept):
+        if not percept["myTurn"] == True:
+            return {"name": "idle"}
         action = {}
         card = self.compareCard(percept)
         if card != None:

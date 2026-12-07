@@ -118,6 +118,9 @@ class UNOEnvironment(SimulatedEnvironment):
             sizes[h] = len(self._hands[h])
         return sizes
 
+    def _is_agent_turn(self, agent_id):
+        return self._turn == self._turns[agent_id]
+
     def get_property(self, agent_id: int, property_name: str) -> dict:
             if agent_id in self._agents:
                 response = {"agent": agent_id}
@@ -125,6 +128,7 @@ class UNOEnvironment(SimulatedEnvironment):
                     "topDiscard": self._top_discard,
                     "hand": self._get_agent_hand,
                     "agentsHandsSizes": self._get_hands_sizes,
+                    "myTurn": self._is_agent_turn
                     #"agentList": self._agents
                 }
                 property_method = property_methods.get(property_name)
